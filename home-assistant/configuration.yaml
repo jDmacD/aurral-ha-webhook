@@ -1,0 +1,25 @@
+# Add to Home Assistant's configuration.yaml (merge into an existing
+# `rest_command:` block if you have one), then call `rest_command.reload`,
+# or restart Home Assistant if `rest_command` is new.
+#
+# Starts a Music Assistant library sync of one music source (provider
+# instance), passed as `provider`. `media_types` is optional and defaults to
+# artists, albums and tracks.
+#
+# Music Assistant only syncs sources the token's user can see. Either use a
+# token of the source's owner, or share each Aurral source with the token's
+# user (Music Assistant: Settings > Music sources > the source > access, or
+# the API command `config/providers/set_access`).
+rest_command:
+  music_assistant_sync_aurral:
+    url: "http://<music-assistant-host>:8095/api"
+    method: POST
+    timeout: 30
+    content_type: application/json
+    headers:
+      # In secrets.yaml: music_assistant_sync_auth: "Bearer <long-lived token>"
+      # (create one with the API command `auth/token/create`).
+      Authorization: !secret music_assistant_sync_auth
+    payload: >-
+      {{ {"command": "music/sync", "args": {"media_types": media_types
+          | default(["artist", "album", "track"]), "providers": [provider]}} | to_json }}

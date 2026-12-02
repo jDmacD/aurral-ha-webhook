@@ -29,27 +29,28 @@ A JSON `POST` per event:
 button). `kind` is `playlist` or `flow`. Fields Aurral doesn't send are
 `null` (`playlist.removed` only carries `title`).
 
-## Home Assistant example
+## Home Assistant and Music Assistant
 
-Aurral rewrites a flow's M3U as tracks arrive, so debounce with
-`mode: restart`:
+[`home-assistant/`](home-assistant/) holds a working setup that keeps
+[Music Assistant](https://music-assistant.io/) in step with Aurral (with
+Aurral added to Music Assistant as an OpenSubsonic source):
 
-```yaml
-- alias: Aurral playlist changed -> Music Assistant playlist sync
-  triggers:
-    - trigger: webhook
-      webhook_id: <webhook_id>
-      allowed_methods: [POST]
-      local_only: true
-  conditions:
-    - condition: template
-      value_template: "{{ trigger.json is mapping and trigger.json.event in ['playlist.changed', 'playlist.removed'] }}"
-  actions:
-    - delay: {minutes: 1}
-    - action: rest_command.music_assistant_sync   # POST music/sync to MA's /api
-      data: {media_types: [playlist]}
-  mode: restart
-```
+- [`configuration.yaml`](home-assistant/configuration.yaml):
+  `rest_command.music_assistant_sync_aurral`, which calls Music Assistant's
+  `music/sync` for one source.
+- [`automations.yaml`](home-assistant/automations.yaml): two automations.
+  - **New tracks** use Aurral's built-in webhook (event `notifyTrackAdded`), not
+    this plugin. They are debounced, so an album gives one sync 3 minutes after
+    its last track. Sources sync 15 minutes apart, to stay under Aurral's
+    limit of 5000 requests per client IP per 15 minutes.
+  - **Playlists** use this plugin. Debounced by 1 minute, then a
+    playlist-only sync of each source.
+
+Both automations ignore other events, so the **Test** buttons in Aurral reach
+Home Assistant without starting a sync.
+
+Music Assistant only syncs sources the token's user can see. Use a token of
+the source's owner, or share the sources with the token's user.
 
 ## Licence
 

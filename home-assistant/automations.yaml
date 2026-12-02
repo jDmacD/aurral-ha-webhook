@@ -1,0 +1,106 @@
+# Append to Home Assistant's automations.yaml and call `automation.reload`.
+# Replace each <webhook_id> with a long random string (for example
+# `python3 -c 'import secrets; print(secrets.token_urlsafe(24))'`) and the
+# provider ids with your Aurral music sources in Music Assistant
+# (opensubsonic--xxxxxxxx; shown in the source's URL in Music Assistant's
+# settings). Use a different webhook id for each automation: Home Assistant
+# registers each id once.
+
+# 1. New tracks: Aurral's built-in webhook.
+#    Aurral: Settings > Notifications > Webhooks, URL
+#    http://<home-assistant>:8123/api/webhook/<tracks_webhook_id>,
+#    event notifyTrackAdded ("track added"), body:
+#    {"event":"$event","track":"$trackName","artist":"$artistName","album":"$albumName"}
+#    Aurral sends one webhook per imported track. Mode restart debounces them,
+#    so an album gives one sync, 3 minutes after its last track. Sources are
+#    synced 15 minutes apart: Aurral allows 5000 requests per client IP per
+#    15 minutes, and Music Assistant's track sync makes many requests, all
+#    from one IP.
+- id: aurral_track_added_music_assistant_sync
+  alias: Aurral new track -> Music Assistant sync
+  triggers:
+  - trigger: webhook
+    allowed_methods:
+    - POST
+    local_only: true
+    webhook_id: <tracks_webhook_id>
+  conditions:
+  - condition: template
+    value_template: "{{ trigger.json is mapping and trigger.json.event == 'notifyTrackAdded' }}"
+  variables:
+    providers:
+    - opensubsonic--aaaaaaaa
+    - opensubsonic--bbbbbbbb
+  actions:
+  - delay:
+      minutes: 3
+  - repeat:
+      for_each: '{{ providers }}'
+      sequence:
+      - action: rest_command.music_assistant_sync_aurral
+        data:
+          provider: '{{ repeat.item }}'
+        response_variable: ma_sync
+        continue_on_error: true
+      - if:
+        - condition: template
+          value_template: '{{ ma_sync is not defined or ma_sync.status != 200 }}'
+        then:
+        - action: system_log.write
+          data:
+            level: warning
+            logger: aurral_music_assistant_sync
+            message: "Music Assistant sync of {{ repeat.item }} failed: {{ ma_sync.status
+              | default('no response') }} {{ ma_sync.content | default('') }}"
+      - if:
+        - condition: template
+          value_template: '{{ not repeat.last }}'
+        then:
+        - delay:
+            minutes: 15
+  mode: restart
+
+# 2. Playlists: this plugin.
+#    Aurral: Settings > Plugins > Home Assistant webhook, Webhook URL
+#    http://<home-assistant>:8123/api/webhook/<playlists_webhook_id>.
+#    Flows rewrite their M3U as tracks arrive, so mode restart debounces;
+#    a playlist sync is only a few requests, so no spacing is needed.
+- id: aurral_playlist_changed_music_assistant_sync
+  alias: Aurral playlist changed -> Music Assistant playlist sync
+  triggers:
+  - trigger: webhook
+    allowed_methods:
+    - POST
+    local_only: true
+    webhook_id: <playlists_webhook_id>
+  conditions:
+  - condition: template
+    value_template: "{{ trigger.json is mapping and trigger.json.event in ['playlist.changed', 'playlist.removed'] }}"
+  variables:
+    providers:
+    - opensubsonic--aaaaaaaa
+    - opensubsonic--bbbbbbbb
+  actions:
+  - delay:
+      minutes: 1
+  - repeat:
+      for_each: '{{ providers }}'
+      sequence:
+      - action: rest_command.music_assistant_sync_aurral
+        data:
+          provider: '{{ repeat.item }}'
+          media_types:
+          - playlist
+        response_variable: ma_sync
+        continue_on_error: true
+      - if:
+        - condition: template
+          value_template: '{{ ma_sync is not defined or ma_sync.status != 200 }}'
+        then:
+        - action: system_log.write
+          data:
+            level: warning
+            logger: aurral_music_assistant_sync
+            message: "Music Assistant playlist sync of {{ repeat.item }} failed: {{ ma_sync.status
+              | default('no response') }} {{ ma_sync.content | default('') }}"
+  mode: restart
