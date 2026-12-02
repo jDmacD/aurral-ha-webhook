@@ -1,0 +1,15 @@
+{
+  "id": "library-tools",
+  "name": "Library tools",
+  "version": "0.1.0",
+  "api": 1,
+  "description": "Album checks and fixes: stray files, duplicate tracks and downloads left over from another edition; cancel those downloads; fill missing MusicBrainz tags and clean album artists.",
+  "repository": "https://github.com/jDmacD/aurral-ha-webhook",
+  "uses": ["Your Library files", "Aurral's tag reader and writer", "Download jobs (admin API)"],
+  "actions": [
+    { "id": "audit", "label": "Check album files", "target": "album", "admin": true },
+    { "id": "cancel-stale", "label": "Cancel old-edition downloads", "target": "album", "admin": true },
+    { "id": "fix-tags", "label": "Fill MusicBrainz tags", "target": "album", "admin": true, "background": true }
+  ],
+  "apiAccess": true
+}

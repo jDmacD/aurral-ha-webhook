@@ -1,18 +1,24 @@
 # aurral-ha-webhook
 
-An [Aurral](https://github.com/lklynet/aurral) plugin that posts playlist and
-flow changes to a [Home Assistant](https://www.home-assistant.io/) webhook.
+[Aurral](https://github.com/lklynet/aurral) plugins. Install from
+**Settings > Plugins > Install from a link** with
+`https://github.com/jDmacD/aurral-ha-webhook`; Aurral offers each plugin
+separately.
+
+| Plugin | Folder | What it does |
+|---|---|---|
+| Home Assistant webhook | [`ha-webhook/`](ha-webhook/) | Posts playlist and flow changes to a [Home Assistant](https://www.home-assistant.io/) webhook |
+| Library tools | [`library-tools/`](library-tools/) | Album checks and tag fixes from the album menu |
+
+# Home Assistant webhook
 
 Aurral's built-in webhooks don't cover playlists: the `playlist.changed` and
 `playlist.removed` events only reach plugins. This plugin forwards them, so a
 Home Assistant automation can react, for example by starting a
 [Music Assistant](https://music-assistant.io/) playlist sync.
 
-## Install
-
-In Aurral, **Settings > Plugins > Install from a link**:
-`https://github.com/jDmacD/aurral-ha-webhook`. Set **Webhook URL** to
-`http://<home-assistant>:8123/api/webhook/<webhook_id>` and press **Test**.
+Set **Webhook URL** to `http://<home-assistant>:8123/api/webhook/<webhook_id>`
+and press **Test**.
 
 ## What it sends
 
@@ -52,6 +58,35 @@ Home Assistant without starting a sync.
 Music Assistant only syncs sources the token's user can see. Use a token of
 the source's owner, or share the sources with the token's user.
 
-## Licence
+# Library tools
+
+Three admin-only actions in each Library album's menu. They are also reachable
+through Aurral's API (`POST /api/plugins/library-tools/actions/<action>` with
+`{"albumId": <id>}`), so scripts and agents can use them.
+
+- **Check album files** (`audit`, read-only): tracks with files, audio files
+  in the album's folders that no track uses (strays, such as a second copy
+  of a track), two files at one disc and track position, files missing a
+  recording or release-group MBID, artist credits holding several values
+  (NUL or BOM separated, lklynet/aurral#2195), and download jobs for the
+  album: open, failed, and those for another edition (a recording the
+  current tracklist doesn't have). The full report goes to Aurral's log
+  under `plugin:library-tools`.
+- **Cancel old-edition downloads** (`cancel-stale`): cancels pending and
+  downloading jobs for another edition. Failed jobs can't be cancelled and
+  monitoring may retry them, so keep such an album unmonitored.
+- **Fill MusicBrainz tags** (`fix-tags`, runs in the background): writes the
+  recording and release-group MBIDs and track and disc numbers Aurral already
+  matched, only where a file's tag is empty, and reduces a multi-value artist
+  or album-artist credit to its first value. Then it queues a rescan of the
+  album.
+
+Tags are read and written with Aurral's own module
+(`/app/backend/services/audioTags.ts`), so the plugin bundles nothing but may
+need an update when Aurral moves that file; it says so when it can't find it.
+Writing a tag replaces the file: a hardlink to the download folder becomes a
+copy, and Soulseek shares the new file.
+
+# Licence
 
 MIT
