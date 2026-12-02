@@ -1,0 +1,21 @@
+{
+  "id": "ha-webhook",
+  "name": "Home Assistant webhook",
+  "version": "1.0.0",
+  "api": 1,
+  "description": "Posts playlist and flow changes to a Home Assistant webhook, for example to start a Music Assistant library sync.",
+  "repository": "https://github.com/jDmacD/aurral-ha-webhook",
+  "uses": ["Your Home Assistant", "Playlist names and track counts"],
+  "settings": [
+    {
+      "key": "url",
+      "label": "Webhook URL",
+      "type": "password",
+      "required": true,
+      "help": "http://<home-assistant>:8123/api/webhook/<webhook_id>. Stored as a password because the webhook id is the secret."
+    }
+  ],
+  "test": true,
+  "events": ["playlist.changed", "playlist.removed"],
+  "apiAccess": false
+}
